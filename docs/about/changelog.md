@@ -11,7 +11,7 @@ Each release of the basemap is numbered. The style keeps its own number in its U
 
 ## v1
 
-Not yet released. The first public release:
+Released on 12 December 2026. The first public release:
 
 - **The style**: `style.json`, which follows the viewer, and `style/v1.json`, which keeps
   its layers as published. Both read archives pinned by a digest of their bytes.
