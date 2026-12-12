@@ -1,0 +1,147 @@
+<link rel="stylesheet" href="/css/header.css" />
+<link rel="stylesheet" href="/src/css/brand.css" />
+<%- include('settings_bootstrap') %>
+
+<a class="os-skip" href="<%= !['/', '/index.html', '/about/index.html', '/404.html'].includes(page.url) ? '#content' : '#main-content' %>">Skip to content</a>
+<header id="topHeaderComponent" class="os-header" data-pagefind-ignore>
+    <div class="header-inner">
+        <a href="/" class="logo" aria-label="<%= appSettings.name %> home">
+            <div class="logo-img"></div>
+        </a>
+        <div class="menuList">
+            <div class="docThemeContainer" id="os-navigation">
+                <nav class="docThemeNav" aria-label="Main navigation">
+                    <ul class="docThemeMenu">
+                        <% for (const link of appSettings.headerNav) { %>
+                        <li><a href="<%= link.url %>"<% if (link.url !== '/' && page.url?.startsWith(link.url.replace('/index.html', '/'))) { %> aria-current="page"<% } %>><%= link.title %></a></li>
+                        <% } %>
+                    </ul>
+                </nav>
+
+                <div class="navigationList">
+                    <%# The version and the changelog behind it. Hidden while there is only one
+                        release, until appSettings.versionChip is set. %>
+                    <% if (appSettings.version && appSettings.versionChip) { %>
+                    <a class="os-version" href="/about/changelog.html"><span class="os-icon-label">Version </span><span class="os-version-number">v<%= appSettings.version %></span><svg class="os-version-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><span class="os-sr-only">, changelog</span></a>
+                    <% } %>
+                    <div class="searchBar">
+                        <div class="docThemeSearchBox">
+                            <button type="button" class="searchBtn os-icon-button" aria-label="Search documentation" aria-haspopup="dialog">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                            </button>
+                            <button type="button" class="searchBarMobile" aria-label="Search documentation" aria-haspopup="dialog"><span class="searchIcon" aria-hidden="true"></span>Search documentation</button>
+                        </div>
+                    </div>
+                    <div class="mobileIcons">
+                        <button type="button" class="os-icon-button os-settings-button" aria-label="Display settings" aria-haspopup="dialog" aria-controls="os-settings">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11" /><path d="M19 7h1" /><circle cx="17" cy="7" r="2" /><path d="M4 17h1" /><path d="M9 17h11" /><circle cx="7" cy="17" r="2" /></svg>
+                            <span class="os-icon-label">Display</span>
+                        </button>
+                        <div class="themeBtn">
+                            <label class="switch">
+                                <input type="checkbox" id="modeToggle" aria-label="Dark theme">
+                                <span class="slider" aria-hidden="true">
+                                    <svg class="os-theme-icon os-theme-moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
+                                    <svg class="os-theme-icon os-theme-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+                                </span>
+                                <span class="os-icon-label">Dark theme</span>
+                            </label>
+                        </div>
+                        <div>
+                            <a href="<%= appSettings.github %>" class="os-icon-button os-github" aria-label="<%= appSettings.name %> on GitHub">
+                                <div class="social-icon github"></div>
+                                <span class="os-icon-label">GitHub</span>
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <button type="button" class="menuButton" aria-label="Open navigation" aria-controls="os-navigation" aria-expanded="false">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M12 17.25h8.25" />
+                </svg>
+            </button>
+        </div>
+    </div>
+</header>
+
+<dialog id="mySearchModal" class="os-search" aria-label="Search documentation" data-pagefind-ignore>
+    <button type="button" class="os-search-close" aria-label="Close search">Close ×</button>
+    <div id="pagefind-search"></div>
+</dialog>
+
+<dialog id="os-settings" class="os-settings" aria-labelledby="os-settings-title" data-pagefind-ignore>
+    <form method="dialog" class="os-settings-form">
+        <div class="os-settings-head">
+            <h2 id="os-settings-title">Display settings</h2>
+            <button type="submit" class="os-settings-close" aria-label="Close display settings">×</button>
+        </div>
+        <p class="os-settings-note">Your choices are kept in this browser.</p>
+
+        <fieldset class="os-settings-group">
+            <legend>Text size</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="size" value="small"><span>Small</span></label>
+            <label><input type="radio" name="size" value="medium" checked><span>Medium</span></label>
+            <label><input type="radio" name="size" value="large"><span>Large</span></label>
+            <label><input type="radio" name="size" value="xlarge"><span>Extra large</span></label>
+            </div>
+        </fieldset>
+
+        <fieldset class="os-settings-group">
+            <legend>Theme</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="theme" value="system"><span>Match my system</span></label>
+            <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+            </div>
+        </fieldset>
+
+        <fieldset class="os-settings-group">
+            <legend>Font</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="font" value="figtree" checked><span style="font-family: 'Figtree', sans-serif">Figtree</span></label>
+            <label><input type="radio" name="font" value="source-sans"><span style="font-family: 'Source Sans 3', sans-serif">Source Sans 3</span></label>
+            <label><input type="radio" name="font" value="ibm-plex"><span style="font-family: 'IBM Plex Sans', sans-serif">IBM Plex Sans</span></label>
+            <label><input type="radio" name="font" value="outfit"><span style="font-family: 'Outfit', sans-serif">Outfit</span></label>
+            <label><input type="radio" name="font" value="manrope"><span style="font-family: 'Manrope', sans-serif">Manrope</span></label>
+            <label><input type="radio" name="font" value="jakarta"><span style="font-family: 'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</span></label>
+            <label><input type="radio" name="font" value="system"><span style="font-family: system-ui, sans-serif">System font</span></label>
+            </div>
+        </fieldset>
+
+        <fieldset class="os-settings-group">
+            <legend>Line spacing</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="spacing" value="compact"><span>Compact</span></label>
+            <label><input type="radio" name="spacing" value="normal" checked><span>Normal</span></label>
+            <label><input type="radio" name="spacing" value="relaxed"><span>Relaxed</span></label>
+            </div>
+        </fieldset>
+
+        <fieldset class="os-settings-group">
+            <legend>Motion</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="motion" value="system" checked><span>Match my system</span></label>
+            <label><input type="radio" name="motion" value="reduce"><span>Reduce animations</span></label>
+            </div>
+        </fieldset>
+
+        <fieldset class="os-settings-group">
+            <legend>Links</legend>
+            <div class="os-settings-options">
+            <label><input type="radio" name="links" value="default" checked><span>Coloured</span></label>
+            <label><input type="radio" name="links" value="underline"><span>Coloured and underlined</span></label>
+            </div>
+        </fieldset>
+
+        <div class="os-settings-actions">
+            <button type="button" class="os-settings-reset">Reset to defaults</button>
+            <button type="submit" class="os-button os-settings-done">Done</button>
+        </div>
+    </form>
+</dialog>
+
+<script type="module" src="/js/header.js"></script>
+<script type="module" src="/js/settings.js"></script>

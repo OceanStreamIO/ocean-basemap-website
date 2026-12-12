@@ -1,0 +1,10 @@
+node_modules
+out/
+dist/
+*.tgz
+tests_output
+logs
+screenshots/
+.postdoc*
+.env
+.DS_Store

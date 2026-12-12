@@ -1,0 +1,535 @@
+<%
+// The homepage: a live map as the hero, then the sections of the PostDoc website's
+// homepage — places where the basemap is sharper, what it can do, how to use it.
+const STYLE_URL = 'https://basemap.oceanstream.io/style.json';
+const XYZ_URL = 'https://basemap.oceanstream.io/xyz/{z}/{x}/{y}.webp';
+const VIEWER_URL = 'https://basemap.oceanstream.io/viewer/index.html';
+// The flat tree's credits, as its own tile page states them.
+const XYZ_CREDITS = 'GEBCO, EMODnet, Copernicus DEM © DLR e.V., © Airbus DS, © OpenStreetMap contributors, MERIT Hydro (ODbL), G-RUN';
+
+const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// The places the hero can fly to, and the rows below it. Each names the data that
+// makes it sharper there; `compare` turns the survey grids off, leaving GEBCO.
+const places = [
+  {
+    id: 'monterey', name: 'Monterey Canyon', center: [-121.98, 36.76], zoom: 11.2,
+    source: 'NOAA NCEI CUDEM', detail: 'MBARI multibeam at about 3 m',
+    credit: 'Sea: NOAA NCEI CUDEM and GEBCO. Names © Esri.',
+    text: 'The canyon walls and their tributary gullies, from NCEI’s ninth-arc-second compilation, which carries MBARI’s research multibeam from the shoreline to below 900 m.'
+  },
+  {
+    id: 'nazare', name: 'Nazaré Canyon', center: [-9.2, 39.58], zoom: 10.4,
+    source: 'EMODnet DTM', detail: 'Europe’s surveys, gridded at about 115 m',
+    credit: 'Sea: EMODnet Bathymetry and GEBCO. Names © Esri.',
+    text: 'The canyon’s head reaches almost to the beach at Nazaré. Its walls come from the EMODnet DTM, which gathers the surveys of Europe’s hydrographic offices into one grid.'
+  },
+  {
+    id: 'hawaii', name: 'Kīlauea', center: [-155.2, 19.15], zoom: 9.6,
+    source: 'GMRT', detail: 'ship multibeam swaths, gridded at about 100 m',
+    credit: 'Sea: GMRT (Ryan et al. 2009) and GEBCO. Names © Esri.',
+    text: 'The submarine south flank of Kīlauea, from GMRT: the synthesis of every ship multibeam swath its curators can gather, where GEBCO alone has soft blobs.'
+  },
+  {
+    id: 'oslofjord', name: 'Oslofjord', center: [10.6, 59.67], zoom: 12.2,
+    source: 'EMODnet HR survey grids', detail: 'coastal surveys at metres to tens of metres',
+    credit: 'Sea: EMODnet Bathymetry and GEBCO. Lakes: HydroLAKES, Kartverket. Names © Esri, Kartverket.',
+    text: 'The Drøbak narrows at survey resolution, from EMODnet’s high-resolution grids, with Norway’s lakes and place names from Kartverket.'
+  }
+];
+
+// The examples in the "Use it" editor. Each HTML one is a whole page that runs as it is.
+const snippets = [
+  {
+    id: 'maplibre', label: 'MapLibre', file: 'maplibre.html', meta: 'MapLibre GL JS 4.7.1 · PMTiles 3.2.0 · the style', lang: 'html', code: `
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@3.2.0/dist/pmtiles.js"></script>
+
+<div id="map" style="height: 480px"></div>
+<script>
+  // The archives are PMTiles, so register the protocol before the map reads them.
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', async (params, ac) => {
+    const r = await protocol.tile(params, ac);
+    if (params.type === 'json' || r?.data?.byteLength) return r;
+    // The survey grids stop at the zoom their data reaches. A 404 makes MapLibre
+    // enlarge the tile above; an empty tile would let the coarser GEBCO show through.
+    if (/bathy_(hr|gmrt)[-.]/.test(params.url)) {
+      throw Object.assign(new Error('Tile not in archive'), { status: 404 });
+    }
+    // The other archives leave out tiles with nothing in them: those are empty.
+    return { data: new Uint8Array() };
+  });
+
+  new maplibregl.Map({
+    container: 'map',
+    style: '${STYLE_URL}',
+    center: [-122.03, 36.74],
+    zoom: 10
+  });
+</script>`
+  },
+  {
+    id: 'leaflet', label: 'Leaflet', file: 'leaflet.html', meta: 'Leaflet 1.9.4 · plain tiles', lang: 'html', code: `
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<div id="map" style="height: 480px"></div>
+<script>
+  const url = '${XYZ_URL}';
+  const map = L.map('map').setView([36.74, -122.03], 10);
+
+  // Every tile to z13; past it, Leaflet stretches the z13 tile.
+  L.tileLayer(url, {
+    maxNativeZoom: 13,
+    maxZoom: 16,
+    attribution: '${XYZ_CREDITS}'
+  }).addTo(map);
+
+  // z14 and z15, only where the surveys are.
+  L.tileLayer(url, { minZoom: 14, maxNativeZoom: 15, maxZoom: 16 }).addTo(map);
+</script>`
+  },
+  {
+    id: 'openlayers', label: 'OpenLayers', file: 'openlayers.html', meta: 'OpenLayers 10.11.0 · plain tiles', lang: 'html', code: `
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.11.0/ol.css">
+<script src="https://cdn.jsdelivr.net/npm/ol@10.11.0/dist/ol.js"></script>
+
+<div id="map" style="height: 480px"></div>
+<script>
+  new ol.Map({
+    target: 'map',
+    layers: [
+      new ol.layer.Tile({
+        source: new ol.source.XYZ({
+          url: '${XYZ_URL}',
+          // Every tile to z13; past it, OpenLayers stretches the z13 tile.
+          maxZoom: 13,
+          attributions: '${XYZ_CREDITS}'
+        })
+      })
+    ],
+    view: new ol.View({ center: ol.proj.fromLonLat([-122.03, 36.74]), zoom: 10 })
+  });
+</script>`
+  },
+  {
+    id: 'qgis', label: 'QGIS', file: 'New XYZ connection', meta: 'QGIS 3 · plain tiles', lang: 'qgis',
+    copy: XYZ_URL, copyWhat: 'the tile URL',
+    note: 'Double-click the connection to add it to the map',
+    rows: [
+      ['#', 'Browser panel → right-click XYZ Tiles → New Connection…'],
+      [],
+      ['Name', 'OceanStream Basemap'],
+      ['URL', XYZ_URL],
+      ['Min. Zoom Level', '0'],
+      ['Max. Zoom Level', '13']
+    ]
+  }
+];
+
+// Code is always dark here, as in an editor, whatever the page's theme.
+const shiki = await importModule('shiki');
+const CODE_THEME = 'github-dark-default';
+const highlighter = await shiki.getSingletonHighlighter({ themes: [CODE_THEME], langs: ['html'] });
+for (const snippet of snippets) {
+  const label = `${snippet.label}: ${snippet.lang === 'html' ? 'the example page' : 'the connection’s settings'}`;
+  if (snippet.lang === 'html') {
+    snippet.code = snippet.code.trim();
+    snippet.html = highlighter.codeToHtml(snippet.code, { lang: 'html', theme: CODE_THEME })
+      .replace('<pre class="shiki', `<pre aria-label="${esc(label)}" class="shiki`);
+    snippet.lines = snippet.code.split('\n').length;
+  } else {
+    // QGIS has a dialog rather than code: its fields, aligned like a settings file.
+    const width = Math.max(...snippet.rows.filter((row) => row.length === 2 && row[0] !== '#').map(([key]) => key.length)) + 3;
+    const lines = snippet.rows.map((row) => {
+      if (!row.length) return '<span class="line"></span>';
+      if (row[0] === '#') return `<span class="line"><span class="bm-tok-comment"># ${esc(row[1])}</span></span>`;
+      return `<span class="line"><span class="bm-tok-key">${esc(row[0].padEnd(width))}</span><span class="bm-tok-value">${esc(row[1])}</span></span>`;
+    });
+    snippet.html = `<pre aria-label="${esc(label)}" class="shiki bm-plain" tabindex="0"><code>${lines.join('\n')}</code></pre>`;
+    snippet.lines = snippet.rows.length;
+  }
+}
+
+// Six, and none the page shows again further down: the plain tiles and the credits have
+// sections of their own.
+const capabilities = [
+  ['No key, no account', 'Every file is public and read straight from a CDN. Nothing asks who you are.'],
+  ['One style URL', '<code>style.json</code> for MapLibre follows the map; <code>style/v1.json</code> stays as published.'],
+  ['Versions that hold', 'Archives are published under a digest of their bytes, so a saved style keeps drawing the same data.'],
+  ['The poles included', 'Antarctica and the Arctic Ocean whole, on the globe above and on Cesium, from archives on a geographic grid.'],
+  ['Your data on top', 'Add GeoJSON or PMTiles to the viewer with <code>?overlay=</code>, and share the link.'],
+  ['Made by a pipeline', 'The <code>oceanbase</code> command builds every archive, and each step is documented.']
+];
+
+// What each zoom of the plain tiles holds. `own` is where a source's own cells are
+// drawn; `stretched` is where it is stretched because nothing finer covers the place.
+const pixelSize = ['157 km', '78 km', '39 km', '20 km', '9.8 km', '4.9 km', '2.4 km', '1.2 km', '611 m', '306 m', '153 m', '76 m', '38 m', '19 m', '9.6 m', '4.8 m'];
+const ladder = [
+  { group: 'Sea', kind: 'sea', rows: [
+    { name: 'GEBCO 2026', note: 'the whole ocean, about 460 m', own: [0, 8], stretched: [9, 15] },
+    { name: 'EMODnet DTM', note: 'European seas, about 115 m', own: [9, 11], stretched: [12, 15] },
+    { name: 'National grids and GMRT', note: 'outside Europe, about 100 m', own: [9, 12], stretched: [13, 15] },
+    { name: 'Survey grids', note: 'where surveyed, to a few metres', own: [12, 15] }
+  ] },
+  { group: 'Land', kind: 'land', rows: [
+    { name: 'Copernicus DEM', note: 'the whole world', own: [0, 10], stretched: [11, 15] },
+    { name: 'Copernicus DEM, finer', note: 'Europe', own: [11, 12], stretched: [13, 15] }
+  ] },
+  { group: 'Lines', kind: 'line', rows: [
+    { name: 'Contours, coast, lakes and rivers', note: 'drawn at each zoom', own: [0, 15] }
+  ] }
+];
+const zoomRange = ([from, to]) => (from === to ? `z${from}` : `z${from}–${to}`);
+
+const clients = [
+  ['Leaflet', 'maxNativeZoom: 13'],
+  ['OpenLayers', 'maxZoom: 13'],
+  ['MapLibre', 'maxzoom: 13'],
+  ['Cesium', 'maximumLevel: 13'],
+  ['QGIS', 'Max. Zoom Level 13']
+];
+
+const credits = ['GEBCO', 'EMODnet', 'NOAA NCEI', 'Geoscience Australia', 'GMRT', 'Copernicus DEM', 'ESA WorldCover', 'JRC Global Surface Water', 'OpenStreetMap', 'HydroLAKES', 'MERIT Hydro', 'Kartverket', 'GeoNames'];
+
+const copyIcon = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>';
+%>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5.0, minimum-scale=0.86" />
+    <title><%= appSettings.name %>: open ocean basemap in shaded relief</title>
+    <meta name="description" content="<%= page.description %>" />
+    <!-- OceanStream's mark, as oceanstream.io serves it. -->
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon_16.png" />
+    <link rel="icon" type="image/png" sizes="180x180" href="/favicon_180.png" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/src/css/brand.css" />
+    <link rel="stylesheet" href="/src/css/home.css" />
+  </head>
+  <body id="homepage" class="bm-home">
+    <%- include('header') %>
+
+    <main id="main-content" tabindex="-1">
+      <section class="studio" aria-labelledby="studio-title" data-studio>
+        <div class="studio-map" id="studio-map"></div>
+
+        <div class="studio-intro">
+          <p class="studio-eyebrow"><%= appSettings.name %></p>
+          <h1 id="studio-title" class="studio-title">Open ocean basemap, <span class="studio-title-accent">in shaded relief.</span></h1>
+          <p class="studio-lead">GEBCO 2026 bathymetry for the whole ocean, sharpened by survey grids from EMODnet, NOAA and GMRT where they reach, with depth contours, undersea feature names and the land’s relief. One style URL, no key, no account.</p>
+          <div class="studio-actions">
+            <button type="button" class="bm-copy" data-copy="<%= STYLE_URL %>" aria-label="Copy the style URL: <%= STYLE_URL %>">
+              <%- copyIcon %>
+              <span class="bm-copy-text" aria-hidden="true">basemap.oceanstream.io/<wbr>style.json</span>
+              <span class="bm-copy-status" aria-live="polite"></span>
+            </button>
+            <a class="bm-button bm-button--primary" href="/guide/index.html">Get started</a>
+            <a class="bm-button bm-button--glass" href="<%= VIEWER_URL %>">Open the viewer</a>
+          </div>
+        </div>
+
+        <div class="studio-toolbar" role="toolbar" aria-label="Map controls" aria-orientation="vertical">
+          <button type="button" class="studio-tool" data-action="zoom-in" aria-label="Zoom in">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button type="button" class="studio-tool" data-action="zoom-out" aria-label="Zoom out">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <button type="button" class="studio-tool" data-action="north" aria-label="Reset the bearing to north">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="studio-compass"><path d="M12 3l4 9h-8z" class="studio-compass-n" /><path d="M12 21l-4-9h8z" /></svg>
+          </button>
+          <span class="studio-tool-gap" aria-hidden="true"></span>
+          <button type="button" class="studio-tool" data-action="globe" aria-pressed="true" aria-label="Globe">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
+          </button>
+          <%# Pauses and restarts the globe's turn. The script sets its label and icon. %>
+          <button type="button" class="studio-tool studio-spin" data-action="spin" aria-label="Rotate the globe">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path class="studio-spin-pause" d="M9.5 7v10M14.5 7v10" /><path class="studio-spin-play" d="M9 7.2v9.6l7.6-4.8z" /></svg>
+          </button>
+          <button type="button" class="studio-tool" data-action="layers" aria-expanded="false" aria-controls="studio-layers" aria-label="Layers">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+          </button>
+        </div>
+
+        <div class="studio-panel" id="studio-layers" hidden>
+          <p class="studio-panel-title" id="studio-layers-title">Layers</p>
+          <ul class="studio-switches" aria-labelledby="studio-layers-title">
+            <li><label class="studio-switch"><input type="checkbox" role="switch" data-group="surveys" checked><span class="studio-switch-track" aria-hidden="true"></span><span><strong>Survey grids</strong><small>Off leaves GEBCO alone</small></span></label></li>
+            <li><label class="studio-switch"><input type="checkbox" role="switch" data-group="contours" checked><span class="studio-switch-track" aria-hidden="true"></span><span><strong>Depth contours</strong><small>Lines and depths</small></span></label></li>
+            <li><label class="studio-switch"><input type="checkbox" role="switch" data-group="relief" checked><span class="studio-switch-track" aria-hidden="true"></span><span><strong>Land relief</strong><small>Copernicus DEM, shaded</small></span></label></li>
+            <li><label class="studio-switch"><input type="checkbox" role="switch" data-group="water" checked><span class="studio-switch-track" aria-hidden="true"></span><span><strong>Lakes and rivers</strong><small>Beds, observed water, MERIT</small></span></label></li>
+            <li><label class="studio-switch"><input type="checkbox" role="switch" data-group="labels" checked><span class="studio-switch-track" aria-hidden="true"></span><span><strong>Names</strong><small>Places and undersea features</small></span></label></li>
+          </ul>
+        </div>
+
+        <div class="studio-bottom">
+          <div class="studio-caption" aria-live="polite" hidden>
+            <p><strong class="studio-caption-name"></strong> <span class="studio-caption-source"></span></p>
+            <button type="button" class="studio-compare" aria-pressed="false">Compare with GEBCO alone</button>
+          </div>
+          <div class="studio-places" role="group" aria-label="Fly to a place">
+            <button type="button" class="studio-place" data-place="world" aria-pressed="true">World</button>
+            <% for (const place of places) { %>
+            <button type="button" class="studio-place" data-place="<%= place.id %>" aria-pressed="false"><%= place.name %></button>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="studio-status" aria-hidden="true">
+          <span class="studio-readout studio-zoom">z 1.6</span>
+          <span class="studio-readout studio-coords">—</span>
+          <span class="studio-readout studio-depth"></span>
+          <span class="studio-legend"><span class="studio-legend-bar"></span><span class="studio-legend-ticks"><span>0</span><span>3 km</span><span>6 km</span></span></span>
+        </div>
+
+        <p class="studio-hint" aria-hidden="true"></p>
+        <script type="application/json" id="studio-places"><%- JSON.stringify(places.map(({ id, name, center, zoom, source, detail }) => ({ id, name, center, zoom, source, detail }))) %></script>
+      </section>
+
+      <section class="bm-section bm-places" aria-labelledby="places-title">
+        <div class="bm-container">
+          <header class="bm-section-head">
+            <p class="bm-eyebrow">Where it is sharper</p>
+            <h2 id="places-title" class="bm-section-title">GEBCO everywhere. Better wherever someone surveyed.</h2>
+            <p class="bm-section-lead">GEBCO’s global grid has a cell of 15 arc-seconds, about 460 m. This basemap completes every tile from the finest grid published for that place, so the detail is there wherever the surveys are.</p>
+          </header>
+          <ul class="bm-rows">
+            <% places.forEach((place, i) => { %>
+            <li class="bm-row<%= i % 2 ? ' bm-row--flip' : '' %>">
+              <figure class="bm-row-figure">
+                <div class="bm-compare" style="--split: 50%">
+                  <img src="/assets/showcase/<%= place.id %>.webp" alt="<%= place.name %> on the basemap, drawn from <%= place.source %>" width="1200" height="760" loading="lazy" />
+                  <img class="bm-compare-gebco" src="/assets/showcase/<%= place.id %>-gebco.webp" alt="The same view from GEBCO alone" width="1200" height="760" loading="lazy" />
+                  <span class="bm-compare-tag bm-compare-tag--left" aria-hidden="true">Survey grids</span>
+                  <span class="bm-compare-tag bm-compare-tag--right" aria-hidden="true">GEBCO alone</span>
+                  <span class="bm-compare-line" aria-hidden="true"></span>
+                  <input type="range" class="bm-compare-range" min="0" max="100" value="50" aria-label="<%= place.name %>: how much of the picture shows the survey grids, with GEBCO alone beside them">
+                </div>
+                <figcaption class="bm-row-credit"><%= place.credit %> Land: Copernicus DEM © DLR e.V., © Airbus DS. Coastline © OpenStreetMap contributors.</figcaption>
+              </figure>
+              <div class="bm-row-text">
+                <p class="bm-row-source"><%= place.source %> · <%= place.detail %></p>
+                <h3 class="bm-row-title"><%= place.name %></h3>
+                <p><%= place.text %></p>
+                <button type="button" class="bm-button bm-button--fly" data-fly="<%= place.id %>"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21.5s-7-6.1-7-11.6a7 7 0 0 1 14 0c0 5.5-7 11.6-7 11.6z" /><circle cx="12" cy="9.8" r="2.6" /></svg>Show it on the map</button>
+              </div>
+            </li>
+            <% }) %>
+          </ul>
+        </div>
+      </section>
+
+      <section class="bm-section bm-capabilities" aria-labelledby="capabilities-title">
+        <img class="bm-capabilities-map" src="/assets/showcase/capabilities.webp" alt="" width="1920" height="1000" loading="lazy" />
+        <div class="bm-container">
+          <header class="bm-section-head">
+            <p class="bm-eyebrow">Capabilities</p>
+            <h2 id="capabilities-title" class="bm-section-title">A basemap you can depend on.</h2>
+          </header>
+          <ul class="bm-cards">
+            <% for (const [title, text] of capabilities) { %>
+            <li class="bm-card">
+              <h3 class="bm-card-title"><%= title %></h3>
+              <p><%- text %></p>
+            </li>
+            <% } %>
+          </ul>
+        </div>
+      </section>
+
+      <section class="bm-section bm-use" aria-labelledby="use-title">
+        <div class="bm-container bm-use-grid">
+          <header class="bm-section-head">
+            <p class="bm-eyebrow">Use it</p>
+            <h2 id="use-title" class="bm-section-title">In your map in a minute.</h2>
+            <p class="bm-section-lead">MapLibre reads the whole basemap from its style URL. Everything else takes the plain tiles: complete to z13, and to z15 where the surveys are.</p>
+            <ul class="bm-use-links">
+              <li><a class="bm-link" href="/guide/use/maplibre.html">The style in MapLibre</a></li>
+              <li><a class="bm-link" href="/guide/use/plain-tiles.html">The plain tiles</a></li>
+            </ul>
+          </header>
+
+          <div class="bm-editor" data-tabs>
+            <div class="bm-editor-bar">
+              <span class="bm-editor-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <div class="bm-editor-tabs" role="tablist" aria-label="Map libraries">
+                <% snippets.forEach((snippet, i) => { %>
+                <button type="button" role="tab" id="tab-<%= snippet.id %>" aria-controls="panel-<%= snippet.id %>" aria-selected="<%= i === 0 %>" tabindex="<%= i === 0 ? 0 : -1 %>">
+                  <% if (snippet.lang === 'html') { %><svg class="bm-editor-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg><% } else { %><svg class="bm-editor-icon bm-editor-icon--form" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg><% } %>
+                  <%= snippet.label %>
+                </button>
+                <% }) %>
+              </div>
+            </div>
+            <% snippets.forEach((snippet, i) => { %>
+            <div class="bm-editor-panel" role="tabpanel" id="panel-<%= snippet.id %>" aria-labelledby="tab-<%= snippet.id %>"<%= i === 0 ? '' : ' hidden' %>>
+              <div class="bm-editor-head">
+                <span class="bm-editor-file"><%= snippet.file %></span>
+                <span class="bm-editor-meta"><%= snippet.meta %></span>
+                <button type="button" class="bm-editor-copy" data-copy="<%= snippet.copy ?? snippet.code %>" aria-label="Copy <%= snippet.copyWhat ?? `the ${snippet.label} example` %>">
+                  <%- copyIcon %><span class="bm-editor-copy-label" aria-hidden="true"><%= snippet.copy ? 'Copy URL' : 'Copy' %></span><span class="bm-copy-status" aria-live="polite"></span>
+                </button>
+              </div>
+              <div class="bm-editor-body">
+                <pre class="bm-editor-gutter" aria-hidden="true"><%= Array.from({ length: snippet.lines }, (_, n) => n + 1).join('\n') %></pre>
+                <div class="bm-editor-code"><%- snippet.html %></div>
+              </div>
+              <div class="bm-editor-status">
+                <span class="bm-editor-lang"><%= snippet.lang === 'html' ? 'HTML' : 'Settings' %></span>
+                <span><%= snippet.lines %> lines</span>
+                <span class="bm-editor-note"><%= snippet.note ?? 'Save it as a file and open it in a browser' %></span>
+              </div>
+            </div>
+            <% }) %>
+          </div>
+        </div>
+      </section>
+
+      <section class="bm-section bm-tiles" aria-labelledby="tiles-title">
+        <div class="bm-container">
+          <div class="bm-tiles-top">
+            <header class="bm-section-head">
+              <p class="bm-eyebrow">Plain tiles</p>
+              <h2 id="tiles-title" class="bm-section-title">One tile URL, for every other client.</h2>
+              <p class="bm-section-lead">The same map, flattened into one picture for each <code>{z}/{x}/{y}</code>. Leaflet, OpenLayers, QGIS and Cesium read it with no plugin and no style.</p>
+              <ul class="bm-facts">
+                <li><strong>256 × 256 px</strong> WebP, opaque</li>
+                <li><strong>Web Mercator</strong> EPSG:3857, to 85.05°</li>
+                <li><strong>A day</strong> in the cache, open to every origin</li>
+                <li><strong>No text</strong> in the pixels: contours drawn in, names on top</li>
+              </ul>
+            </header>
+
+            <div class="bm-url">
+              <div class="bm-url-head">
+                <span class="bm-url-label">The tile URL</span>
+                <button type="button" class="bm-editor-copy" data-copy="<%= XYZ_URL %>" aria-label="Copy the tile URL: <%= XYZ_URL %>">
+                  <%- copyIcon %><span class="bm-editor-copy-label" aria-hidden="true">Copy</span><span class="bm-copy-status" aria-live="polite"></span>
+                </button>
+              </div>
+              <p class="bm-url-text"><span class="bm-url-base">https://<wbr>basemap.oceanstream.io/<wbr>xyz/</span><wbr><span class="bm-url-part bm-url-part--z">{z}</span>/<span class="bm-url-part bm-url-part--x">{x}</span>/<span class="bm-url-part bm-url-part--y">{y}</span><span class="bm-url-base">.webp</span></p>
+              <dl class="bm-url-parts">
+                <div>
+                  <dt><span class="bm-url-part bm-url-part--z">{z}</span> Zoom</dt>
+                  <dd>0–13 everywhere. 14 and 15 where the surveys are.</dd>
+                </div>
+                <div>
+                  <dt><span class="bm-url-part bm-url-part--x">{x}</span> Column</dt>
+                  <dd>0 at 180° W, eastwards to 2<sup>z</sup> − 1.</dd>
+                </div>
+                <div>
+                  <dt><span class="bm-url-part bm-url-part--y">{y}</span> Row</dt>
+                  <dd>0 at the top, southwards. XYZ, as OpenStreetMap; not TMS.</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <figure class="bm-ladder">
+            <figcaption class="bm-ladder-caption">
+              <h3 class="bm-ladder-title">What each zoom holds</h3>
+              <ul class="bm-ladder-key" aria-label="Key">
+                <li><span class="bm-key bm-key--own" aria-hidden="true"></span>The source’s own cells</li>
+                <li><span class="bm-key bm-key--stretched" aria-hidden="true"></span>Stretched, where nothing finer covers the place</li>
+                <li><span class="bm-key bm-key--survey" aria-hidden="true"></span>Tiles only inside the survey footprints</li>
+              </ul>
+            </figcaption>
+
+            <div class="bm-ladder-grid">
+              <div class="bm-ladder-scale" aria-hidden="true">
+                <span class="bm-ladder-corner">Zoom</span>
+                <span class="bm-ladder-axis">
+                  <span class="bm-ladder-band bm-ladder-band--all">Every tile · z0–13 · 89 million</span>
+                  <span class="bm-ladder-band bm-ladder-band--survey">Surveys only</span>
+                  <% for (let z = 0; z < 16; z++) { %><span class="bm-ladder-z" style="grid-column: <%= z + 1 %>"><%= z %></span><% } %>
+                </span>
+                <span class="bm-ladder-corner bm-ladder-corner--px">One pixel at the equator</span>
+                <span class="bm-ladder-axis bm-ladder-axis--px">
+                  <% pixelSize.forEach((size, z) => { %><span class="bm-ladder-px" style="grid-column: <%= z + 1 %>"><%= size %></span><% }) %>
+                </span>
+              </div>
+
+              <% for (const group of ladder) { %>
+              <p class="bm-ladder-group bm-ladder-group--<%= group.kind %>"><%= group.group %></p>
+              <ul class="bm-ladder-rows">
+                <% for (const row of group.rows) { %>
+                <li class="bm-ladder-row bm-ladder-row--<%= group.kind %>">
+                  <span class="bm-ladder-label"><strong><%= row.name %><span class="bm-ladder-range" aria-hidden="true"> · <%= zoomRange(row.own) %></span></strong> <span><%= row.note %></span><span class="os-sr-only">: its own cells at <%= zoomRange(row.own) %><%= row.stretched ? `, stretched at ${zoomRange(row.stretched)}` : '' %>.</span></span>
+                  <span class="bm-ladder-track" aria-hidden="true">
+                    <span class="bm-ladder-seg bm-ladder-seg--own" style="grid-column: <%= row.own[0] + 1 %> / <%= row.own[1] + 2 %>"><%= zoomRange(row.own) %></span>
+                    <% if (row.stretched) { %><span class="bm-ladder-seg bm-ladder-seg--stretched" style="grid-column: <%= row.stretched[0] + 1 %> / <%= row.stretched[1] + 2 %>"></span><% } %>
+                  </span>
+                </li>
+                <% } %>
+              </ul>
+              <% } %>
+            </div>
+          </figure>
+
+          <div class="bm-clients">
+            <div class="bm-clients-text">
+              <h3 class="bm-clients-title">Tell your client where the tree stops</h3>
+              <p>Past z13 it should stretch the z13 tile rather than ask for tiles that are not there. For z14 and z15, add the same URL again as a second layer from z14; <a class="bm-link" href="/guide/use/plain-tiles.html#the-survey-zooms">the guide shows how</a>.</p>
+            </div>
+            <ul class="bm-clients-list">
+              <% for (const [client, setting] of clients) { %>
+              <li><span><%= client %></span><code><%= setting %></code></li>
+              <% } %>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="bm-section bm-credits" aria-labelledby="credits-title">
+        <div class="bm-container">
+          <h2 id="credits-title" class="bm-credits-title">Made from open data</h2>
+          <ul class="bm-credits-list">
+            <% for (const credit of credits) { %><li><%= credit %></li><% } %>
+          </ul>
+          <p><a class="bm-link" href="/guide/use/maplibre.html#attribution">What each source asks of you</a></p>
+        </div>
+      </section>
+
+      <section class="bm-section bm-ready" aria-labelledby="ready-title">
+        <div class="bm-ready-card">
+          <img class="bm-ready-map" src="/assets/showcase/ready.webp" alt="" width="1600" height="800" loading="lazy" />
+          <div class="bm-container">
+            <div class="bm-ready-content">
+              <p class="studio-eyebrow">Free and open · no key</p>
+              <h2 id="ready-title" class="bm-ready-title">Ready to map?</h2>
+              <p class="bm-ready-lead">One URL puts the seafloor in your map: the style for MapLibre, or the plain tiles for everything else.</p>
+              <div class="bm-ready-urls">
+                <button type="button" class="bm-copy" data-copy="<%= STYLE_URL %>" aria-label="Copy the MapLibre style basemap.oceanstream.io/style.json">
+                  <%- copyIcon %>
+                  <span class="bm-copy-body" aria-hidden="true"><small>MapLibre style</small> <span class="bm-copy-text">basemap.oceanstream.io/<wbr>style.json</span></span>
+                  <span class="bm-copy-status" aria-live="polite"></span>
+                </button>
+                <button type="button" class="bm-copy" data-copy="<%= XYZ_URL %>" aria-label="Copy the plain tiles basemap.oceanstream.io/xyz/{z}/{x}/{y}.webp">
+                  <%- copyIcon %>
+                  <span class="bm-copy-body" aria-hidden="true"><small>Plain tiles</small> <span class="bm-copy-text">basemap.oceanstream.io/<wbr>xyz/<wbr>{z}/{x}/{y}.webp</span></span>
+                  <span class="bm-copy-status" aria-live="polite"></span>
+                </button>
+              </div>
+              <div class="bm-ready-actions">
+                <a class="bm-button bm-button--primary" href="<%= VIEWER_URL %>">Open the viewer</a>
+                <a class="bm-button bm-button--glass" href="/guide/index.html">Read the guide</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <%- include('footer') %>
+
+    <script type="module" src="/src/js/home.js"></script>
+    <script type="module" src="/js/base.js"></script>
+  </body>
+</html>

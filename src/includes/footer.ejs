@@ -1,0 +1,28 @@
+<link rel="stylesheet" href="/css/footer.css" />
+
+<%# The homepage's footer, laid out as oceanstream.io's is: the logo, where it is made, the
+    social links and the copyright on the left, the site's links on the right. The social
+    links are oceanstream.io's own. %>
+<footer class="documentation-footer os-footer" data-pagefind-ignore style="background-image: url('/assets/footer_background.svg');">
+  <div class="os-footer-row">
+    <div class="os-footer-about">
+      <a href="/" class="os-footer-logo" aria-label="<%= appSettings.name %> home"><img src="/assets/oceanstream_logo_footer.svg" alt="" width="154" height="25"></a>
+      <p>Developed at <a class="footer-link" href="https://pineview.io/" target="_blank">Pineview</a> in Oslo, Norway</p>
+      <ul class="os-footer-social">
+        <li><a href="https://twitter.com/pineviewlabs"><img src="/assets/social/twitter.svg" alt="Pineview on Twitter" width="42" height="42"></a></li>
+        <li><a href="https://www.linkedin.com/showcase/oceanstreamio/"><img src="/assets/social/linkedin.svg" alt="OceanStream on LinkedIn" width="42" height="42"></a></li>
+        <li><a href="https://github.com/oceanstreamio/"><img src="/assets/social/github.svg" alt="OceanStream on GitHub" width="42" height="42"></a></li>
+      </ul>
+      <p class="os-footer-small">© <%= new Date().getFullYear() %> Pine View Software AS. All Rights Reserved.</p>
+      <p class="os-footer-small"><a class="footer-link" href="https://postdoc.dev">Built with PostDoc</a></p>
+    </div>
+
+    <nav class="os-footer-nav" aria-label="Footer">
+      <ul>
+        <% for (const link of appSettings.footerNav) { %>
+        <li><a href="<%= link.url %>"><%= link.title %></a></li>
+        <% } %>
+      </ul>
+    </nav>
+  </div>
+</footer>

@@ -1,0 +1,20 @@
+<link rel="stylesheet" href="/src/css/sidebar.css" />
+<div id="left-sidebar" data-pagefind-ignore>
+    <div class="left-sidebar-content">
+      <div class="sidebar-header left-sidebar-mobileHeader">
+        <div class="left-sidebar-title">
+          <div class="apiIcon" aria-hidden="true"></div>
+          <h3>Reference</h3>
+        </div>
+          <button type="button" id="closeLeftSidebarButton" aria-label="Close API navigation"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="closeBtnMenu" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg></button>
+      </div>
+        <div class="left-sidebar-search">
+            <div class="searchIcon" aria-hidden="true"></div>
+            <input type="search" class="os-nav-filter" placeholder="Filter pages" aria-label="Filter the reference pages" autocomplete="off">
+        </div>
+        <%- include('os_nav', { items: appSettings.apiNav || [], label: 'Reference pages', prefix: 'os-api-nav' }) %>
+    </div>
+</div>
+<script type="module" src="/js/sidebar.js"></script>

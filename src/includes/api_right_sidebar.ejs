@@ -1,0 +1,38 @@
+<%#
+  The contents of a page: its h2 headings, with the h3 headings under each, and the h4
+  headings under those. The layout passes them as `items`; a layout of an older theme
+  only passes `links`, the h2 and h3 headings in a flat list.
+%>
+<%
+  const headingItems = locals.items ?? links.map(({ linkUrl, linkLabel }) => ({ url: linkUrl, label: linkLabel, items: [] }));
+%>
+<%_ function renderItems(list, className) { _%>
+<ul<%- className ? ` class="${className}"` : '' %>>
+    <%_ for (const { url, label, items: children } of list) { _%>
+    <li>
+        <a href="<%= url %>"><%- label %></a>
+        <%_ if (children?.length) renderItems(children); _%>
+    </li>
+    <%_ } _%>
+</ul>
+<%_ } _%>
+<div class="right-sidebar-container" data-pagefind-ignore>
+    <div id="right-sidebar">
+        <nav id="toc" aria-label="On this page">
+            <div class="sidebar-header right-sidebar-mobileHeader">
+                <span class="right-sidebar-title">Contents</span>
+                <button type="button" class="right-sidebar-close-button" aria-label="Close contents">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" id="closeRightSidebarButton" class="closeBtnMenu" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <ul>
+                <li>
+                    <a href="<%= titleUrl %>"><%- titleLabel %></a>
+                    <%_ renderItems(headingItems, 'innerList'); _%>
+                </li>
+            </ul>
+        </nav>
+    </div>
+</div>

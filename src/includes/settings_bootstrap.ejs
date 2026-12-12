@@ -1,0 +1,24 @@
+<%# Display settings are applied before the page paints, so a saved text size, font or theme shows without a flash. %>
+<script>
+(function () {
+  var root = document.documentElement, settings = {};
+  try { settings = JSON.parse(localStorage.getItem('os-settings') || '{}') || {}; } catch (e) {}
+  var fonts = {
+    figtree: "'Figtree', sans-serif", 'source-sans': "'Source Sans 3', sans-serif", 'ibm-plex': "'IBM Plex Sans', sans-serif",
+    outfit: "'Outfit', sans-serif", manrope: "'Manrope', sans-serif", jakarta: "'Plus Jakarta Sans', sans-serif",
+    system: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  };
+  ['size', 'spacing', 'motion', 'links'].forEach(function (key) {
+    if (settings[key]) root.setAttribute('data-os-' + key, settings[key]);
+  });
+  if (settings.font && fonts[settings.font]) {
+    root.setAttribute('data-os-font', settings.font);
+    root.style.setProperty('--pd-font-family', fonts[settings.font]);
+  }
+  var theme = settings.theme;
+  if (!theme) { try { theme = localStorage.getItem('theme') || 'system'; } catch (e) { theme = 'system'; } }
+  var resolved = theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
+  root.setAttribute('data-theme', resolved);
+  try { localStorage.setItem('theme', resolved); } catch (e) {}
+})();
+</script>

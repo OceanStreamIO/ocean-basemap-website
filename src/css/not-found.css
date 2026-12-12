@@ -1,0 +1,157 @@
+/* The 404 page */
+
+body#notFound {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#notFound #topHeaderComponent {
+  position: fixed;
+  z-index: 11;
+  width: 100%;
+  background-color: #417a94;
+}
+
+[data-theme="dark"] #notFound #topHeaderComponent {
+  background-color: #03101b;
+}
+
+/* The header stays at the top of the window, and header.js measures it. */
+#notFound main {
+  flex: 1;
+  padding: calc(var(--pd-header-height, 72px) + 4rem) 20px 5rem;
+}
+
+[data-theme="dark"] #notFound main {
+  background-color: #0d2336;
+}
+
+.notFound {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.notFoundLabel {
+  color: #2f6b84;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.notFound h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.notFoundText {
+  max-width: 60ch;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.notFoundSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 8px;
+  background-color: #2f6b84;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notFoundSearch:hover {
+  background-color: #24576d;
+}
+
+.notFoundSearch svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.notFoundLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 2.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notFoundLinks a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid #d5e1e7;
+  border-radius: 10px;
+  color: #4a5a63;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.notFoundLinks a:hover {
+  border-color: #417a94;
+}
+
+.notFoundLinkTitle,
+.notFoundHome {
+  color: #2f6b84;
+  font-weight: 600;
+}
+
+.notFoundLinkTitle {
+  font-size: 1.125rem;
+}
+
+.notFoundSearch:focus-visible,
+.notFoundLinks a:focus-visible,
+.notFoundHome:focus-visible {
+  outline: 2px solid #2f6b84;
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .notFoundLabel,
+[data-theme="dark"] .notFoundLinkTitle,
+[data-theme="dark"] .notFoundHome {
+  color: #6ef2fc;
+}
+
+[data-theme="dark"] .notFoundSearch {
+  background-color: #6ef2fc;
+  color: #03101b;
+}
+
+[data-theme="dark"] .notFoundSearch:hover {
+  background-color: #a5f7fd;
+}
+
+[data-theme="dark"] .notFoundLinks a {
+  border-color: #1f3a50;
+  color: #b7c6cf;
+}
+
+[data-theme="dark"] .notFoundLinks a:hover {
+  border-color: #6ef2fc;
+}
+
+[data-theme="dark"] .notFoundSearch:focus-visible,
+[data-theme="dark"] .notFoundLinks a:focus-visible,
+[data-theme="dark"] .notFoundHome:focus-visible {
+  outline-color: #6ef2fc;
+}
+
+@media (max-width: 720px) {
+  .notFoundLinks {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "ocean-basemap-website",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The website of the OceanStream Basemap, basemap.oceanstream.io",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OceanStreamIO/ocean-basemap-website.git"
+  },
+  "scripts": {
+    "start": "postdoc run",
+    "build": "postdoc build",
+    "preview": "postdoc preview",
+    "check": "postdoc check",
+    "test": "postdoc test",
+    "deploy": "scripts/deploy.sh"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.19.0",
+    "pagefind": "^1.4.0",
+    "pmtiles": "^4.5.0"
+  },
+  "devDependencies": {
+    "nightwatch": "^3.16.0",
+    "postdoc": "1.1.0",
+    "selenium-webdriver": "^4.27.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

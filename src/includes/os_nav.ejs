@@ -1,0 +1,40 @@
+<%#
+  The navigation tree of a sidebar: sections that open and close, which can hold groups
+  that open and close, which hold links. Takes `items` (sections), `label` (the nav's
+  name for assistive technology) and `prefix` (for the panels' ids).
+%>
+<%
+  const currentUrl = (page.url || '').replace(/\/$/, '');
+  const isCurrent = (url) => Boolean(url) && currentUrl === url.replace(/\/$/, '');
+  const hasCurrent = (list) => (list || []).some((item) => item.children ? hasCurrent(item.children) : isCurrent(item.url));
+%>
+<nav class="os-nav" aria-label="<%= label %>">
+  <p class="os-nav-status" aria-live="polite"></p>
+  <%_ (items || []).forEach(function (section, s) { _%>
+    <%_ const sectionOpen = hasCurrent(section.children); const sectionId = prefix + '-' + s; _%>
+    <div class="os-nav-section<%= sectionOpen ? ' is-open' : '' %>" data-nav-id="<%= sectionId %>">
+      <button type="button" class="os-nav-toggle" aria-expanded="<%= sectionOpen %>" aria-controls="<%= sectionId %>">
+        <span class="os-nav-chevron" aria-hidden="true"></span><span class="os-nav-label"><%= section.title %></span>
+      </button>
+      <div class="os-nav-panel" id="<%= sectionId %>"<%- sectionOpen ? '' : ' hidden' %>>
+        <%_ (section.children || []).forEach(function (child, c) { _%>
+          <%_ if (child.children) { _%>
+            <%_ const groupOpen = hasCurrent(child.children); const groupId = sectionId + '-' + c; _%>
+            <div class="os-nav-group<%= groupOpen ? ' is-open' : '' %>" data-nav-id="<%= groupId %>">
+              <button type="button" class="os-nav-toggle os-nav-toggle--group" aria-expanded="<%= groupOpen %>" aria-controls="<%= groupId %>">
+                <span class="os-nav-chevron" aria-hidden="true"></span><span class="os-nav-label"><%= child.title %></span>
+              </button>
+              <div class="os-nav-panel" id="<%= groupId %>"<%- groupOpen ? '' : ' hidden' %>>
+                <%_ child.children.forEach(function (leaf) { _%>
+                  <a class="os-nav-link" href="<%= leaf.url %>"<%- isCurrent(leaf.url) ? ' aria-current="page"' : '' %>><%= leaf.title %></a>
+                <%_ }); _%>
+              </div>
+            </div>
+          <%_ } else { _%>
+            <a class="os-nav-link" href="<%= child.url %>"<%- isCurrent(child.url) ? ' aria-current="page"' : '' %>><%= child.title %></a>
+          <%_ } _%>
+        <%_ }); _%>
+      </div>
+    </div>
+  <%_ }); _%>
+</nav>
